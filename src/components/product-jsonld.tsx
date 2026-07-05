@@ -43,10 +43,9 @@ export function ProductJsonLd({ product, reviewAverage, reviewCount }: ProductJs
     }
   }
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
-  )
+  // Escape `<` so a product field containing `</script>` can't break out of the
+  // JSON-LD block and inject markup. JSON.stringify alone leaves `<` intact.
+  const serialized = JSON.stringify(jsonLd).replace(/</g, '\\u003c')
+
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serialized }} />
 }

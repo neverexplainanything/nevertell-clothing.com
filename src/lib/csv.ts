@@ -1,6 +1,11 @@
 function escapeCell(value: unknown): string {
   if (value === null || value === undefined) return ''
-  const s = String(value)
+  let s = String(value)
+  // Neutralise spreadsheet formula injection: a cell that opens with =, +, -, @,
+  // or a control char is treated as a formula by Excel/Sheets. Since exports
+  // carry user-controlled fields (names, reviews, shipping details), prefix such
+  // values with a single quote so they render as literal text.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
   // Quote when the value contains a separator, newline, or quote — and escape
   // embedded quotes by doubling them per RFC 4180.
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`

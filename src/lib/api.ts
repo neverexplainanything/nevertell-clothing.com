@@ -586,7 +586,6 @@ type DiscountCodeRow = {
   discount_percent: number
   min_subtotal: number | null
   expires_at: string | null
-  active: boolean
   once_per_customer: boolean
 }
 
@@ -597,11 +596,7 @@ export type WelcomeOffer = { code: string; discountPercent: number }
 export async function getWelcomeOffer(): Promise<WelcomeOffer | null> {
   try {
     const { data, error } = await supabaseAnon
-      .from('discount_codes')
-      .select('code, discount_percent')
-      .eq('once_per_customer', true)
-      .eq('active', true)
-      .limit(1)
+      .rpc('get_welcome_offer')
       .maybeSingle<{ code: string; discount_percent: number }>()
     if (error) throw error
     return data ? { code: data.code, discountPercent: data.discount_percent } : null
@@ -631,10 +626,7 @@ export async function validateDiscountCode(
 
   try {
     const { data, error } = await supabaseAnon
-      .from('discount_codes')
-      .select('id, code, discount_percent, min_subtotal, expires_at, active, once_per_customer')
-      .eq('code', trimmed)
-      .eq('active', true)
+      .rpc('validate_discount_code', { p_code: trimmed })
       .maybeSingle<DiscountCodeRow>()
     if (error) throw error
     if (!data) return { ok: false, reason: 'not_found' }
