@@ -128,6 +128,139 @@ flowchart LR
 └── scripts/seed.ts     # seed catalogue (uses the service-role key)
 ```
 
+## Initial setup
+
+First-time production setup for a fresh clone. For day-to-day local work, skip to
+[Running locally](#running-locally).
+
+### 1. GitHub
+
+The repo already lives at
+[`never-explain-anything/nevertell-clothing.com`](https://github.com/never-explain-anything/nevertell-clothing.com).
+If you're starting from a fresh clone, push your work:
+
+```bash
+git push origin main
+```
+
+---
+
+### 2. Renovate (dependency updates)
+
+1. Go to [github.com/apps/renovate](https://github.com/apps/renovate) → **Install** → select the `nevertell-clothing.com` repository
+2. Merge the one-time **"Configure Renovate"** PR that opens to confirm `renovate.json`
+
+From then on, Renovate opens PRs on **Monday before 06:00 (Amsterdam time)** when
+newer versions are available. Dev-dependency bumps auto-merge; `next`, `react`,
+and `react-dom` always need a manual review.
+
+---
+
+### 3. Supabase
+
+1. Go to [supabase.com](https://supabase.com) → **New project**
+   - Name: `nevertell-clothing`
+   - Region: **Frankfurt (eu-central-1)**
+   - Set a strong database password (save it somewhere safe)
+
+2. **Link the CLI and push the schema** — this applies every migration in
+   `supabase/migrations/` in order (schema, RLS, triggers, RPCs):
+
+   ```bash
+   bunx supabase link --project-ref <your-project-ref>
+   bunx supabase db push
+   ```
+
+3. **Configure auth URLs** — go to **Authentication → URL Configuration**
+   - **Site URL:** `https://nevertell-clothing.com`
+   - **Redirect URLs:** add `https://nevertell-clothing.com/auth/confirm` (the
+     one-time-token route that completes signup confirmation and password reset)
+
+4. **Upload the email templates** — in **Authentication → Email Templates**, paste
+   the contents of `supabase/templates/` for the Confirm-signup and Reset-password
+   emails (they link to `/auth/confirm?token_hash&type&next`).
+
+5. **Deploy the email Edge Function** (transactional email via Resend):
+
+   ```bash
+   bunx supabase functions deploy send-email
+   bunx supabase secrets set RESEND_API_KEY=… EMAIL_FROM='Nevertell <hello@nevertell-clothing.com>'
+   ```
+
+   Get `RESEND_API_KEY` from [resend.com](https://resend.com) (verify the sending
+   domain there first). Without it, `send-email` logs and no-ops instead of sending.
+
+6. **Get your API keys** — go to **Settings → API**
+   - Copy **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+   - Copy **anon / public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - Copy **service_role** key (click the eye icon) → `SUPABASE_SERVICE_ROLE_KEY` (**server-only**)
+
+---
+
+### 4. Seed the catalogue
+
+Populate products + categories against the new project (uses the service-role key
+to bypass RLS):
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+make seed
+```
+
+---
+
+### 5. Vercel
+
+1. Go to [vercel.com](https://vercel.com) → **Add New → Project**
+2. Import the `nevertell-clothing.com` GitHub repository (the Next app is at the
+   root — framework auto-detected as **Next.js**, no config needed)
+3. Under **Environment Variables**, add:
+
+   | Name                            | Value                        | Exposed to browser |
+   | ------------------------------- | ---------------------------- | ------------------ |
+   | `NEXT_PUBLIC_SUPABASE_URL`      | `https://<ref>.supabase.co`  | yes                |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon / public key            | yes                |
+   | `SUPABASE_SERVICE_ROLE_KEY`     | service_role key             | **no**             |
+
+4. Click **Deploy**. Pushing to `main` triggers every subsequent deploy.
+
+---
+
+### 6. Domain
+
+1. In Vercel → **Settings → Domains → Add**, enter `nevertell-clothing.com` (and
+   `www.nevertell-clothing.com` if you want the redirect). Vercel shows the DNS
+   records to create.
+2. At your DNS provider, add the records Vercel gives you (an apex `A` record and a
+   `www` `CNAME`, or a `CNAME` to `cname.vercel-dns.com`).
+
+> If your DNS is on Cloudflare, set the records to **DNS only (grey cloud)** — a
+> proxied record blocks Vercel's SSL certificate provisioning.
+
+3. Once the domain shows a green checkmark, update the Supabase **Site URL** /
+   **Redirect URLs** (step 3.3) to match, if they weren't already the live domain.
+
+---
+
+### 7. Create the first admin
+
+There's no production admin-creation script (`make create-admin` is local-only).
+Instead:
+
+1. Sign up through the live storefront with your email + password, and confirm via
+   the email link
+2. Promote yourself in Supabase → **SQL Editor**:
+
+   ```sql
+   UPDATE profiles SET is_admin = true WHERE email = 'your@email.com';
+   ```
+
+3. Visit `nevertell-clothing.com/admin` — RLS grants `is_admin()` full access to
+   the admin panel.
+
+---
+
 ## Running locally
 
 Requires **Docker** (for the local Supabase stack) and **Bun**.
