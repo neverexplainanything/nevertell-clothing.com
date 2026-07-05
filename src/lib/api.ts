@@ -137,6 +137,14 @@ export async function getProducts(options?: {
           .order('is_new', { ascending: false })
           .order('created_at', { ascending: false })
         break
+      case 'best-selling':
+        query = query
+          .order('total_sold', { ascending: false })
+          .order('created_at', { ascending: false })
+        break
+      case 'name-asc':
+        query = query.order('name', { ascending: true })
+        break
       default:
         query = query.order('created_at', { ascending: false })
     }
@@ -315,6 +323,35 @@ export async function getStoreSettings(): Promise<StoreSettings> {
     }
   } catch {
     return DEFAULT_STORE_SETTINGS
+  }
+}
+
+// ─── site access lock ────────────────────────────────────────────────────────
+
+// Verifies the shared site password against the server-side hash via the
+// unlock_site RPC (the hash never leaves Postgres). Returns the unlock token to
+// store in the gate cookie on success, or null on a wrong password / when the
+// lock isn't enabled. A write-style helper, so it throws on transport errors
+// rather than swallowing them — the /locked page surfaces the failure.
+export async function unlockSite(password: string): Promise<string | null> {
+  const { data, error } = await supabaseAnon.rpc('unlock_site', { p_password: password })
+  if (error) throw error
+  return (data as string | null) ?? null
+}
+
+// Custom copy for the /locked gate. Public (shown to every visitor), so it's an
+// anon read. Empty strings mean "fall back to DEFAULT_LOCK_* in the UI". Degrades
+// to empty on any failure so the gate still renders its defaults.
+export type SiteLockContent = { heading: string; message: string }
+
+export async function getSiteLockContent(): Promise<SiteLockContent> {
+  try {
+    const { data, error } = await supabaseAnon.rpc('get_site_lock_content')
+    if (error) throw error
+    const r = (data ?? {}) as { heading?: string; message?: string }
+    return { heading: r.heading ?? '', message: r.message ?? '' }
+  } catch {
+    return { heading: '', message: '' }
   }
 }
 

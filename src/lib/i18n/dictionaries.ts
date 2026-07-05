@@ -48,9 +48,11 @@ const en = {
     },
     sort: {
       featured: 'Featured',
+      bestSelling: 'Best Selling',
       priceAsc: 'Price: Low to High',
       priceDesc: 'Price: High to Low',
       newest: 'Newest',
+      nameAsc: 'Name: A-Z',
     },
     filterPanel: {
       openFilters: 'Filters',
@@ -623,9 +625,11 @@ const nl: Dictionary = {
     },
     sort: {
       featured: 'Uitgelicht',
+      bestSelling: 'Best verkocht',
       priceAsc: 'Prijs: laag naar hoog',
       priceDesc: 'Prijs: hoog naar laag',
       newest: 'Nieuwste',
+      nameAsc: 'Naam: A-Z',
     },
     filterPanel: {
       openFilters: 'Filters',

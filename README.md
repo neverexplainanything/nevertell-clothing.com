@@ -8,6 +8,10 @@ Nevertell is a brand of **Never Explain Anything B.V.**
 
 > Coding agent? Read [`AGENTS.md`](./AGENTS.md) first.
 
+Deeper developer docs live in [`docs/`](./docs/) — architecture, frontend, backend,
+deployment, credentials, and the [design system](./docs/design-system.md) (colours &
+typography).
+
 ## Architecture
 
 ```mermaid

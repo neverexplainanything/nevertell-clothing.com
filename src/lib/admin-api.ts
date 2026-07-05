@@ -795,6 +795,61 @@ export async function adminUpdateStoreSettings(
   await logAudit('update', 'store_settings', id, 'Updated store settings')
 }
 
+// ─── site access lock ────────────────────────────────────────────────────────
+
+export type SiteLock = {
+  enabled: boolean
+  // Whether a shared password has ever been set. The password itself (and its
+  // hash) is never exposed to the browser.
+  hasPassword: boolean
+  // Custom gate copy. Empty means the storefront falls back to DEFAULT_LOCK_*.
+  heading: string
+  message: string
+}
+
+export async function adminGetSiteLock(): Promise<SiteLock> {
+  const { data, error } = await sb().rpc('admin_get_site_lock')
+  if (error) throw error
+  const r = (data ?? {}) as {
+    enabled?: boolean
+    hasPassword?: boolean
+    heading?: string
+    message?: string
+  }
+  return {
+    enabled: !!r.enabled,
+    hasPassword: !!r.hasPassword,
+    heading: r.heading ?? '',
+    message: r.message ?? '',
+  }
+}
+
+// Toggles the lock, sets the gate copy, and optionally (re)sets the shared
+// password. Pass a non-empty password to rotate it — which also revokes every
+// outstanding unlock cookie. Enabling without a password on record throws
+// (surfaced in the admin UI).
+export async function adminSetSiteLock(input: {
+  enabled: boolean
+  password?: string
+  heading: string
+  message: string
+}): Promise<void> {
+  const trimmed = input.password?.trim() ? input.password : null
+  const { error } = await sb().rpc('admin_set_site_lock', {
+    p_enabled: input.enabled,
+    p_password: trimmed,
+    p_heading: input.heading,
+    p_message: input.message,
+  })
+  if (error) throw error
+  await logAudit(
+    'update',
+    'site_lock',
+    'site_lock',
+    `${input.enabled ? 'Enabled' : 'Disabled'} site lock${trimmed ? ' and set password' : ''}`
+  )
+}
+
 // ─── homepage hero ───────────────────────────────────────────────────────────
 
 export type HeroInput = {

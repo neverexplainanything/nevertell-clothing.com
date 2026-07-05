@@ -1,5 +1,5 @@
 .PHONY: install dev build start lint format format-check type-check check seed \
-        db-start db-stop db-reset db-push db-diff deploy help
+        create-admin db-start db-stop db-reset db-push db-diff deploy help
 
 # Default target
 help:
@@ -14,6 +14,7 @@ help:
 	@echo "  make type-check     TypeScript type check"
 	@echo "  make check          format-check + type-check + lint"
 	@echo "  make seed           Seed the local Supabase DB with catalogue data"
+	@echo "  make create-admin   Create/promote a local admin user for /admin"
 	@echo "  make db-start       Start the local Supabase stack"
 	@echo "  make db-stop        Stop the local Supabase stack"
 	@echo "  make db-reset       Reset the local DB (re-applies all migrations)"
@@ -51,6 +52,9 @@ check: format-check type-check lint
 
 seed:
 	bun run seed
+
+create-admin:
+	bun run create-admin
 
 db-start:
 	bunx supabase start

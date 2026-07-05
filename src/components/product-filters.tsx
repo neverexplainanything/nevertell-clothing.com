@@ -52,9 +52,11 @@ export function ProductFilters({
 
   const sortOptions = [
     { value: 'default', label: t.products.sort.featured },
+    { value: 'best-selling', label: t.products.sort.bestSelling },
+    { value: 'new', label: t.products.sort.newest },
     { value: 'price-asc', label: t.products.sort.priceAsc },
     { value: 'price-desc', label: t.products.sort.priceDesc },
-    { value: 'new', label: t.products.sort.newest },
+    { value: 'name-asc', label: t.products.sort.nameAsc },
   ]
 
   const updateParam = useCallback(

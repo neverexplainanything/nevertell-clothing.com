@@ -1,15 +1,19 @@
 'use client'
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { SlidersHorizontal, Save } from 'lucide-react'
+import { SlidersHorizontal, Save, Lock } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
   adminGetStoreSettings,
   adminUpdateStoreSettings,
+  adminGetSiteLock,
+  adminSetSiteLock,
   type AdminStoreSettings,
+  type SiteLock,
 } from '@/lib/admin-api'
+import { DEFAULT_LOCK_HEADING, DEFAULT_LOCK_MESSAGE } from '@/lib/site-lock'
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -18,6 +22,143 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       {children}
       {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
     </label>
+  )
+}
+
+function SiteLockCard() {
+  const [lock, setLock] = useState<SiteLock | null>(null)
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [savedFlash, setSavedFlash] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    adminGetSiteLock()
+      .then((l) => {
+        if (!cancelled) setLock(l)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message ?? 'Failed to load site lock')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!lock) return
+    // Turning the lock on for the first time needs a password to check against.
+    if (lock.enabled && !lock.hasPassword && !password.trim()) {
+      setError('Set a password before enabling the lock.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      await adminSetSiteLock({
+        enabled: lock.enabled,
+        password: password.trim() || undefined,
+        heading: lock.heading,
+        message: lock.message,
+      })
+      setPassword('')
+      setLock({ ...lock, hasPassword: lock.hasPassword || !!password.trim() })
+      setSavedFlash(true)
+      setTimeout(() => setSavedFlash(false), 1800)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base flex items-center gap-2">
+          <Lock className="h-4 w-4" /> Site access
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {!lock ? (
+          <div className="h-24 rounded-lg bg-muted animate-pulse" />
+        ) : (
+          <form onSubmit={save} className="space-y-4">
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-foreground"
+                checked={lock.enabled}
+                onChange={(e) => setLock({ ...lock, enabled: e.target.checked })}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">
+                  Lock the storefront behind a password
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Visitors must enter the shared password to browse. Admins and the sign-in pages
+                  are always reachable.
+                </span>
+              </span>
+            </label>
+
+            <Field
+              label={lock.hasPassword ? 'Change password' : 'Password'}
+              hint={
+                lock.hasPassword
+                  ? 'A password is set. Leave blank to keep it, or type a new one — changing it signs everyone out.'
+                  : 'Shared with the people allowed in.'
+              }
+            >
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={lock.hasPassword ? '••••••••' : 'Set a password'}
+              />
+            </Field>
+
+            <Field
+              label="Lock screen heading"
+              hint="Shown large on the lock screen. Use it as a teaser. Leave blank for the default."
+            >
+              <Input
+                value={lock.heading}
+                onChange={(e) => setLock({ ...lock, heading: e.target.value })}
+                maxLength={120}
+                placeholder={DEFAULT_LOCK_HEADING}
+              />
+            </Field>
+
+            <Field
+              label="Lock screen message"
+              hint="Supporting text below the heading. Line breaks are kept. Leave blank for the default."
+            >
+              <textarea
+                value={lock.message}
+                onChange={(e) => setLock({ ...lock, message: e.target.value })}
+                maxLength={600}
+                rows={3}
+                placeholder={DEFAULT_LOCK_MESSAGE}
+                className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm dark:bg-input/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </Field>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <div className="flex items-center gap-3">
+              <Button type="submit" disabled={saving}>
+                <Save /> {saving ? 'Saving…' : 'Save access'}
+              </Button>
+              {savedFlash && <span className="text-sm text-muted-foreground">Saved.</span>}
+            </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -215,6 +356,10 @@ export default function AdminSettingsPage() {
           </div>
         </form>
       )}
+
+      <div className="mt-6 max-w-2xl">
+        <SiteLockCard />
+      </div>
     </div>
   )
 }
