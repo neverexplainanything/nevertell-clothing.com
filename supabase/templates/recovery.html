@@ -1,0 +1,10 @@
+<h2>Reset your password</h2>
+<p>We received a request to reset your Nevertell password. Click below to choose a new one:</p>
+<p>
+  <a
+    href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password/set"
+  >
+    Reset my password
+  </a>
+</p>
+<p>If you didn't request this, you can safely ignore this email.</p>
